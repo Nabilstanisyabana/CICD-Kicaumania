@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TokoKita — E-Commerce</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#">
+        <span class="logo">🛒</span>
+        <span class="brand-text">
+          <strong>TokoKita</strong>
+          <small>E-Commerce Demo</small>
+        </span>
+      </a>
+
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="Cari produk… (mis. hoodie)" />
+      </div>
+
+      <button id="cartButton" class="cart-btn" aria-label="Buka keranjang">
+        <span>Keranjang</span>
+        <span id="cartCount" class="pill">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container main">
+    <section class="controls">
+      <div class="control">
+        <label for="categorySelect">Kategori</label>
+        <select id="categorySelect">
+          <option value="all">Semua</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="sortSelect">Urutkan</label>
+        <select id="sortSelect">
+          <option value="popular">Paling populer</option>
+          <option value="price-asc">Harga termurah</option>
+          <option value="price-desc">Harga termahal</option>
+          <option value="name-asc">Nama A → Z</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="maxPrice">Maks harga</label>
+        <input id="maxPrice" type="range" min="0" max="2000000" step="50000" value="2000000" />
+        <div class="hint">≤ <span id="maxPriceLabel">Rp 2.000.000</span></div>
+      </div>
+    </section>
+
+    <section class="banner">
+      <div>
+        <h1>Belanja cepat, checkout simpel.</h1>
+        <p>Demo e-commerce front-end: katalog, filter, cart, kupon, ongkir, dan checkout.</p>
+        <div class="banner-actions">
+          <button id="scrollToProducts" class="btn primary">Lihat produk</button>
+          <button id="resetFilters" class="btn ghost">Reset filter</button>
+        </div>
+      </div>
+      <div class="banner-card">
+        <div class="stat">
+          <span class="stat-label">Promo kupon</span>
+          <span class="stat-value">HEMAT10</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Ongkir flat</span>
+          <span class="stat-value">Rp 20.000</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Pajak</span>
+          <span class="stat-value">11%</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="productsSection" class="products">
+      <div class="section-head">
+        <h2>Produk</h2>
+        <p id="resultInfo" class="muted">Memuat…</p>
+      </div>
+
+      <div id="productGrid" class="grid"></div>
+    </section>
+  </main>
+
+  <!-- Product Detail Modal -->
+  <div id="modalBackdrop" class="backdrop hidden" role="dialog" aria-modal="true" aria-label="Detail produk">
+    <div class="modal">
+      <button id="closeModal" class="icon-btn" aria-label="Tutup">✕</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- Cart Drawer -->
+  <aside id="cartDrawer" class="drawer" aria-label="Keranjang">
+    <div class="drawer-head">
+      <h3>Keranjang</h3>
+      <button id="closeCart" class="icon-btn" aria-label="Tutup keranjang">✕</button>
+    </div>
+
+    <div id="cartItems" class="drawer-body"></div>
+
+    <div class="drawer-footer">
+      <div class="row">
+        <input id="couponInput" type="text" placeholder="Kode kupon (HEMAT10)" />
+        <button id="applyCoupon" class="btn small">Pakai</button>
+      </div>
+
+      <div class="summary">
+        <div class="sum-row"><span>Subtotal</span><span id="subtotalText">Rp 0</span></div>
+        <div class="sum-row"><span>Diskon</span><span id="discountText">- Rp 0</span></div>
+        <div class="sum-row"><span>Ongkir</span><span id="shippingText">Rp 0</span></div>
+        <div class="sum-row"><span>Pajak (11%)</span><span id="taxText">Rp 0</span></div>
+        <div class="sum-row total"><span>Total</span><span id="totalText">Rp 0</span></div>
+      </div>
+
+      <button id="checkoutBtn" class="btn primary full">Checkout</button>
+      <button id="clearCartBtn" class="btn ghost full">Kosongkan</button>
+
+      <p class="muted tiny">
+        * Checkout hanya simulasi (tanpa pembayaran & backend).
+      </p>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

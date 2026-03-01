@@ -1,0 +1,460 @@
+// ======= Data =======
+const PRODUCTS = [
+  { id: "p1", name: "Hoodie Basic", price: 189000, category: "Fashion", emoji: "🧥", rating: 4.7, sold: 1200, desc: "Hoodie nyaman untuk harian, bahan lembut dan hangat." },
+  { id: "p2", name: "Kaos Oversize", price: 99000, category: "Fashion", emoji: "👕", rating: 4.6, sold: 980, desc: "Kaos oversize, cutting rapi, cocok buat streetwear." },
+  { id: "p3", name: "Sneakers Putih", price: 399000, category: "Fashion", emoji: "👟", rating: 4.5, sold: 760, desc: "Sneakers putih minimalis, gampang dipadu-padankan." },
+  { id: "p4", name: "Tumbler 600ml", price: 79000, category: "Lifestyle", emoji: "🥤", rating: 4.8, sold: 2100, desc: "Tumbler anti bocor, menjaga minuman tetap dingin lebih lama." },
+  { id: "p5", name: "Lampu Meja LED", price: 129000, category: "Home", emoji: "💡", rating: 4.4, sold: 640, desc: "Lampu meja LED dengan mode warm/white, hemat listrik." },
+  { id: "p6", name: "Headphone Wireless", price: 499000, category: "Elektronik", emoji: "🎧", rating: 4.6, sold: 430, desc: "Suara jernih, baterai awet, nyaman dipakai lama." },
+  { id: "p7", name: "Keyboard Mechanical", price: 599000, category: "Elektronik", emoji: "⌨️", rating: 4.7, sold: 520, desc: "Mechanical keyboard, feel mantap, cocok gaming & kerja." },
+  { id: "p8", name: "Mouse Wireless", price: 159000, category: "Elektronik", emoji: "🖱️", rating: 4.5, sold: 880, desc: "Mouse wireless presisi, ergonomis, baterai tahan lama." },
+  { id: "p9", name: "Aroma Diffuser", price: 219000, category: "Home", emoji: "🌿", rating: 4.6, sold: 350, desc: "Diffuser aroma untuk relaksasi, lampu ambience." },
+  { id: "p10", name: "Botol Parfum Travel", price: 49000, category: "Lifestyle", emoji: "🧴", rating: 4.3, sold: 1020, desc: "Botol travel refillable, ringkas dan aman dibawa." },
+  { id: "p11", name: "Tas Selempang", price: 149000, category: "Fashion", emoji: "👜", rating: 4.4, sold: 610, desc: "Tas selempang compact, banyak kompartemen." },
+  { id: "p12", name: "Rak Serbaguna", price: 259000, category: "Home", emoji: "🗄️", rating: 4.2, sold: 240, desc: "Rak serbaguna untuk kamar/ruang kerja, kuat dan rapi." },
+];
+
+const SHIPPING_FLAT = 20000;
+const TAX_RATE = 0.11;
+
+const COUPONS = {
+  "HEMAT10": { type: "percent", value: 0.10, label: "Diskon 10%" },
+  "ONGKIR0": { type: "shipping", value: 1, label: "Gratis ongkir" }
+};
+
+// ======= State =======
+const state = {
+  q: "",
+  category: "all",
+  sort: "popular",
+  maxPrice: 2000000,
+  cart: loadCart(),
+  coupon: loadCoupon() // { code, ... } | null
+};
+
+// ======= DOM =======
+const productGrid = document.getElementById("productGrid");
+const resultInfo = document.getElementById("resultInfo");
+
+const searchInput = document.getElementById("searchInput");
+const categorySelect = document.getElementById("categorySelect");
+const sortSelect = document.getElementById("sortSelect");
+const maxPrice = document.getElementById("maxPrice");
+const maxPriceLabel = document.getElementById("maxPriceLabel");
+
+const modalBackdrop = document.getElementById("modalBackdrop");
+const modalContent = document.getElementById("modalContent");
+const closeModalBtn = document.getElementById("closeModal");
+
+const cartButton = document.getElementById("cartButton");
+const cartDrawer = document.getElementById("cartDrawer");
+const closeCartBtn = document.getElementById("closeCart");
+const cartItems = document.getElementById("cartItems");
+const cartCount = document.getElementById("cartCount");
+
+const couponInput = document.getElementById("couponInput");
+const applyCouponBtn = document.getElementById("applyCoupon");
+const checkoutBtn = document.getElementById("checkoutBtn");
+const clearCartBtn = document.getElementById("clearCartBtn");
+
+const subtotalText = document.getElementById("subtotalText");
+const discountText = document.getElementById("discountText");
+const shippingText = document.getElementById("shippingText");
+const taxText = document.getElementById("taxText");
+const totalText = document.getElementById("totalText");
+
+const toastEl = document.getElementById("toast");
+
+document.getElementById("scrollToProducts").addEventListener("click", () => {
+  document.getElementById("productsSection").scrollIntoView({ behavior: "smooth" });
+});
+document.getElementById("resetFilters").addEventListener("click", resetFilters);
+
+// ======= Init =======
+initCategories();
+bindControls();
+render();
+
+// ======= Functions =======
+function initCategories(){
+  const categories = ["all", ...new Set(PRODUCTS.map(p => p.category))];
+  categorySelect.innerHTML = categories.map(c => {
+    const label = c === "all" ? "Semua" : c;
+    return `<option value="${escapeHtml(c)}">${escapeHtml(label)}</option>`;
+  }).join("");
+}
+
+function bindControls(){
+  searchInput.addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
+  categorySelect.addEventListener("change", (e) => { state.category = e.target.value; render(); });
+  sortSelect.addEventListener("change", (e) => { state.sort = e.target.value; render(); });
+
+  maxPrice.addEventListener("input", (e) => {
+    state.maxPrice = Number(e.target.value);
+    maxPriceLabel.textContent = formatRupiah(state.maxPrice);
+    render();
+  });
+  maxPriceLabel.textContent = formatRupiah(state.maxPrice);
+
+  cartButton.addEventListener("click", openCart);
+  closeCartBtn.addEventListener("click", closeCart);
+
+  closeModalBtn.addEventListener("click", closeModal);
+  modalBackdrop.addEventListener("click", (e) => {
+    if(e.target === modalBackdrop) closeModal();
+  });
+
+  applyCouponBtn.addEventListener("click", applyCoupon);
+  checkoutBtn.addEventListener("click", checkout);
+  clearCartBtn.addEventListener("click", clearCart);
+
+  document.addEventListener("keydown", (e) => {
+    if(e.key === "Escape"){
+      closeModal();
+      closeCart();
+    }
+  });
+
+  // Restore coupon UI
+  if(state.coupon){
+    couponInput.value = state.coupon.code;
+  }
+}
+
+function resetFilters(){
+  state.q = "";
+  state.category = "all";
+  state.sort = "popular";
+  state.maxPrice = 2000000;
+
+  searchInput.value = "";
+  categorySelect.value = "all";
+  sortSelect.value = "popular";
+  maxPrice.value = "2000000";
+  maxPriceLabel.textContent = formatRupiah(state.maxPrice);
+
+  toast("Filter direset.");
+  render();
+}
+
+function selectProducts(){
+  let list = [...PRODUCTS];
+
+  // filter max price
+  list = list.filter(p => p.price <= state.maxPrice);
+
+  // category
+  if(state.category !== "all"){
+    list = list.filter(p => p.category === state.category);
+  }
+
+  // search
+  if(state.q){
+    const q = state.q.toLowerCase();
+    list = list.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q) ||
+      p.desc.toLowerCase().includes(q)
+    );
+  }
+
+  // sort
+  switch(state.sort){
+    case "price-asc": list.sort((a,b)=>a.price-b.price); break;
+    case "price-desc": list.sort((a,b)=>b.price-a.price); break;
+    case "name-asc": list.sort((a,b)=>a.name.localeCompare(b.name)); break;
+    case "popular":
+    default:
+      list.sort((a,b)=> (b.sold - a.sold) || (b.rating - a.rating));
+      break;
+  }
+
+  return list;
+}
+
+function render(){
+  renderProducts();
+  renderCart();
+  updateCartCount();
+  updateTotals();
+}
+
+function renderProducts(){
+  const list = selectProducts();
+  resultInfo.textContent = `${list.length} produk ditampilkan`;
+
+  productGrid.innerHTML = list.map(p => `
+    <article class="card">
+      <div class="thumb" aria-hidden="true">${p.emoji}</div>
+      <div class="card-body">
+        <div class="title">${escapeHtml(p.name)}</div>
+        <div class="meta">
+          <span class="badge">${escapeHtml(p.category)}</span>
+          <span class="price">${formatRupiah(p.price)}</span>
+        </div>
+        <div class="desc">${escapeHtml(p.desc)}</div>
+        <div class="actions">
+          <button class="btn" data-action="detail" data-id="${p.id}">Detail</button>
+          <button class="btn primary" data-action="add" data-id="${p.id}">Tambah</button>
+        </div>
+        <div class="muted tiny">⭐ ${p.rating} • Terjual ${p.sold.toLocaleString("id-ID")}</div>
+      </div>
+    </article>
+  `).join("");
+
+  productGrid.querySelectorAll("button[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const product = PRODUCTS.find(x => x.id === id);
+      if(!product) return;
+
+      if(action === "detail") openModal(product);
+      if(action === "add") addToCart(product.id, 1);
+    });
+  });
+}
+
+function openModal(product){
+  modalContent.innerHTML = `
+    <div class="modal-grid">
+      <div class="modal-hero" aria-hidden="true">${product.emoji}</div>
+      <div>
+        <h3>${escapeHtml(product.name)}</h3>
+        <p class="muted">Kategori: <strong>${escapeHtml(product.category)}</strong></p>
+        <p>${escapeHtml(product.desc)}</p>
+        <p class="muted">Rating: ⭐ ${product.rating} • Terjual: ${product.sold.toLocaleString("id-ID")}</p>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+          <span class="price" style="font-size:18px;">${formatRupiah(product.price)}</span>
+          <button class="btn primary" id="modalAddBtn">Tambah ke keranjang</button>
+        </div>
+      </div>
+    </div>
+  `;
+  modalBackdrop.classList.remove("hidden");
+  document.getElementById("modalAddBtn").addEventListener("click", () => {
+    addToCart(product.id, 1);
+    closeModal();
+  });
+}
+
+function closeModal(){
+  modalBackdrop.classList.add("hidden");
+}
+
+function openCart(){
+  cartDrawer.classList.add("open");
+}
+function closeCart(){
+  cartDrawer.classList.remove("open");
+}
+
+function addToCart(productId, qty){
+  const item = state.cart.find(i => i.productId === productId);
+  if(item) item.qty += qty;
+  else state.cart.push({ productId, qty });
+
+  saveCart();
+  toast("Ditambahkan ke keranjang ✅");
+  render();
+}
+
+function removeFromCart(productId){
+  state.cart = state.cart.filter(i => i.productId !== productId);
+  saveCart();
+  render();
+}
+
+function setQty(productId, qty){
+  const item = state.cart.find(i => i.productId === productId);
+  if(!item) return;
+  item.qty = Math.max(1, qty);
+  saveCart();
+  render();
+}
+
+function clearCart(){
+  state.cart = [];
+  saveCart();
+  toast("Keranjang dikosongkan.");
+  render();
+}
+
+function renderCart(){
+  if(state.cart.length === 0){
+    cartItems.innerHTML = `<p class="muted">Keranjang kamu masih kosong.</p>`;
+    return;
+  }
+
+  cartItems.innerHTML = state.cart.map(i => {
+    const p = PRODUCTS.find(x => x.id === i.productId);
+    if(!p) return "";
+    const lineTotal = p.price * i.qty;
+
+    return `
+      <div class="cart-item">
+        <div class="cart-emoji" aria-hidden="true">${p.emoji}</div>
+        <div>
+          <div class="cart-name">${escapeHtml(p.name)}</div>
+          <div class="cart-sub">${formatRupiah(p.price)} • <strong>${formatRupiah(lineTotal)}</strong></div>
+          <span class="remove" data-remove="${p.id}">Hapus</span>
+        </div>
+        <div>
+          <div class="qty">
+            <button data-dec="${p.id}" aria-label="Kurangi">−</button>
+            <strong>${i.qty}</strong>
+            <button data-inc="${p.id}" aria-label="Tambah">+</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  cartItems.querySelectorAll("[data-inc]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.inc;
+    const item = state.cart.find(x => x.productId === id);
+    setQty(id, (item?.qty ?? 1) + 1);
+  }));
+
+  cartItems.querySelectorAll("[data-dec]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.dec;
+    const item = state.cart.find(x => x.productId === id);
+    setQty(id, Math.max(1, (item?.qty ?? 1) - 1));
+  }));
+
+  cartItems.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", () => {
+    removeFromCart(b.dataset.remove);
+  }));
+}
+
+function updateCartCount(){
+  const count = state.cart.reduce((acc,i)=>acc+i.qty, 0);
+  cartCount.textContent = String(count);
+}
+
+function calcSubtotal(){
+  return state.cart.reduce((acc,i)=>{
+    const p = PRODUCTS.find(x => x.id === i.productId);
+    return acc + (p ? p.price*i.qty : 0);
+  }, 0);
+}
+
+function calcDiscount(subtotal){
+  if(!state.coupon) return 0;
+  const c = state.coupon;
+
+  if(c.type === "percent") return Math.floor(subtotal * c.value);
+  return 0;
+}
+
+function calcShipping(subtotal){
+  if(state.cart.length === 0) return 0;
+  if(state.coupon?.type === "shipping") return 0;
+  return SHIPPING_FLAT;
+}
+
+function calcTax(taxBase){
+  if(state.cart.length === 0) return 0;
+  return Math.floor(taxBase * TAX_RATE);
+}
+
+function updateTotals(){
+  const subtotal = calcSubtotal();
+  const discount = Math.min(calcDiscount(subtotal), subtotal);
+  const shipping = calcShipping(subtotal);
+  const taxBase = Math.max(0, subtotal - discount + shipping);
+  const tax = calcTax(taxBase);
+  const total = taxBase + tax;
+
+  subtotalText.textContent = formatRupiah(subtotal);
+  discountText.textContent = `- ${formatRupiah(discount)}`;
+  shippingText.textContent = formatRupiah(shipping);
+  taxText.textContent = formatRupiah(tax);
+  totalText.textContent = formatRupiah(total);
+}
+
+function applyCoupon(){
+  const code = couponInput.value.trim().toUpperCase();
+  if(!code){
+    state.coupon = null;
+    saveCoupon();
+    toast("Kupon dihapus.");
+    render();
+    return;
+  }
+
+  const found = COUPONS[code];
+  if(!found){
+    toast("Kode kupon tidak valid ❌");
+    return;
+  }
+
+  state.coupon = { code, ...found };
+  saveCoupon();
+  toast(`Kupon aktif: ${found.label} ✅`);
+  render();
+}
+
+function checkout(){
+  const subtotal = calcSubtotal();
+  if(subtotal <= 0){
+    toast("Keranjang masih kosong.");
+    return;
+  }
+
+  const discount = Math.min(calcDiscount(subtotal), subtotal);
+  const shipping = calcShipping(subtotal);
+  const taxBase = Math.max(0, subtotal - discount + shipping);
+  const tax = calcTax(taxBase);
+  const total = taxBase + tax;
+
+  // Simulasi checkout
+  const orderId = `ORD-${Math.random().toString(16).slice(2,8).toUpperCase()}`;
+  clearCart();
+  state.coupon = null;
+  couponInput.value = "";
+  saveCoupon();
+
+  closeCart();
+  toast(`Checkout sukses ✅ ${orderId} • Total ${formatRupiah(total)}`);
+}
+
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  clearTimeout(toastEl._t);
+  toastEl._t = setTimeout(()=>toastEl.classList.add("hidden"), 2200);
+}
+
+function formatRupiah(n){
+  return "Rp " + Math.round(n).toLocaleString("id-ID");
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+// ======= LocalStorage =======
+function loadCart(){
+  try{
+    const raw = localStorage.getItem("tokokita_cart");
+    return raw ? JSON.parse(raw) : [];
+  }catch{ return []; }
+}
+function saveCart(){
+  localStorage.setItem("tokokita_cart", JSON.stringify(state.cart));
+}
+function loadCoupon(){
+  try{
+    const raw = localStorage.getItem("tokokita_coupon");
+    return raw ? JSON.parse(raw) : null;
+  }catch{ return null; }
+}
+function saveCoupon(){
+  localStorage.setItem("tokokita_coupon", JSON.stringify(state.coupon));
+}
